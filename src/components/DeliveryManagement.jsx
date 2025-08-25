@@ -1,21 +1,383 @@
 import React, { useState, useEffect } from 'react';
-import ReportGenerating from './ReportGenerating'; // Import the ReportGenerating component
 
 const API_BASE_URL = 'http://localhost:5000/api';
 
+// Tracking Modal Component
+const TrackingModal = ({ delivery, onClose }) => {
+  const [customerEmail, setCustomerEmail] = useState(delivery?.customerEmail || '');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Pending':
+        return '#d69e2e';
+      case 'In Progress':
+        return '#f6ad55';
+      case 'Delivered':
+        return '#38a169';
+      case 'Cancelled':
+        return '#e53e3e';
+      default:
+        return '#718096';
+    }
+  };
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'Pending':
+        return '⏳';
+      case 'In Progress':
+        return '🚛';
+      case 'Delivered':
+        return '✅';
+      case 'Cancelled':
+        return '❌';
+      default:
+        return '📦';
+    }
+  };
+
+ const handleSendEmail = async () => {
+  if (!customerEmail) {
+    alert('Please enter customer email address');
+    return;
+  }
+
+  setSendingEmail(true);
+  try {
+    const response = await fetch(`${API_BASE_URL}/send-tracking-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        delivery,
+        customerEmail
+      }),
+    });
+
+    // Get response text for better error details
+    const responseData = await response.text();
+    
+    if (response.ok) {
+      setEmailSent(true);
+      setTimeout(() => setEmailSent(false), 3000);
+    } else {
+      // Log detailed error information
+      console.error('Email API Error:', {
+        status: response.status,
+        statusText: response.statusText,
+        response: responseData
+      });
+      
+      throw new Error(`Failed to send email: ${response.status} ${response.statusText}`);
+    }
+  } catch (error) {
+    console.error('Email sending error:', error);
+    
+    // More specific error messages
+    if (error.name === 'TypeError' && error.message.includes('fetch')) {
+      alert('Network error: Unable to connect to email service. Please check your connection.');
+    } else {
+      alert(`Failed to send email: ${error.message}`);
+    }
+  } finally {
+    setSendingEmail(false);
+  }
+};
+  return (
+    <div style={{
+      position: 'fixed',
+      top: '0',
+      left: '0',
+      right: '0',
+      bottom: '0',
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1000
+    }}>
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '12px',
+        padding: '32px',
+        maxWidth: '500px',
+        width: '90%',
+        maxHeight: '80vh',
+        overflowY: 'auto',
+        boxShadow: '0 10px 25px rgba(0, 0, 0, 0.25)',
+        position: 'relative'
+      }}>
+        {/* Header */}
+        <div style={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          marginBottom: '24px',
+          borderBottom: '1px solid #e2e8f0',
+          paddingBottom: '16px'
+        }}>
+          <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1a202c', margin: '0' }}>
+            📍 Order Tracking
+          </h2>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '24px',
+              cursor: 'pointer',
+              color: '#718096',
+              padding: '0',
+              width: '32px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseOver={(e) => e.target.style.backgroundColor = '#f7fafc'}
+            onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+          >
+            ×
+          </button>
+        </div>
+
+        {/* Order Details Card */}
+        <div style={{
+          backgroundColor: '#f7fafc',
+          padding: '24px',
+          borderRadius: '12px',
+          marginBottom: '24px',
+          border: '1px solid #e2e8f0'
+        }}>
+          <h3 style={{ 
+            fontSize: '18px', 
+            fontWeight: '600', 
+            marginBottom: '16px', 
+            color: '#2d3748',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            📦 Order Details
+          </h3>
+          
+          <div style={{ display: 'grid', gap: '12px', fontSize: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Order ID:</span>
+              <span style={{ color: '#2d3748' }}>{delivery.orderId}</span>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Delivery ID:</span>
+              <span style={{ color: '#2d3748' }}>{delivery.deliveryId}</span>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Customer:</span>
+              <span style={{ color: '#2d3748' }}>{delivery.customer}</span>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Current Status:</span>
+              <span style={{ 
+                color: getStatusColor(delivery.status),
+                fontWeight: '600',
+                backgroundColor: getStatusColor(delivery.status) + '20',
+                padding: '4px 12px',
+                borderRadius: '20px',
+                fontSize: '13px'
+              }}>
+                {getStatusIcon(delivery.status)} {delivery.status}
+              </span>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Assigned To:</span>
+              <span style={{ color: '#2d3748' }}>{delivery.assignedTo}</span>
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568' }}>Scheduled Date:</span>
+              <span style={{ color: '#2d3748' }}>{new Date(delivery.scheduledDate).toLocaleDateString()}</span>
+            </div>
+            
+            <div style={{ marginTop: '8px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+              <span style={{ fontWeight: '600', color: '#4a5568', display: 'block', marginBottom: '4px' }}>Delivery Address:</span>
+              <span style={{ color: '#2d3748' }}>{delivery.address}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Email Section */}
+        <div style={{
+          backgroundColor: '#e6fffa',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #81e6d9',
+          marginBottom: '20px'
+        }}>
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '8px',
+            marginBottom: '16px' 
+          }}>
+            <span style={{ fontSize: '18px' }}>📧</span>
+            <h4 style={{ 
+              fontSize: '16px', 
+              fontWeight: '600', 
+              color: '#234e52',
+              margin: '0'
+            }}>
+              Send Order Details to Customer
+            </h4>
+          </div>
+          
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ 
+              display: 'block', 
+              fontSize: '14px', 
+              fontWeight: '500', 
+              color: '#234e52',
+              marginBottom: '8px' 
+            }}>
+              Customer Email Address:
+            </label>
+            <input
+              type="email"
+              value={customerEmail}
+              onChange={(e) => setCustomerEmail(e.target.value)}
+              placeholder="Enter customer email"
+              style={{
+                width: '100%',
+                padding: '12px',
+                border: '1px solid #b2f5ea',
+                borderRadius: '8px',
+                fontSize: '14px',
+                backgroundColor: 'white',
+                boxSizing: 'border-box',
+                transition: 'border-color 0.2s'
+              }}
+              onFocus={(e) => e.target.style.borderColor = '#319795'}
+              onBlur={(e) => e.target.style.borderColor = '#b2f5ea'}
+            />
+          </div>
+
+          {emailSent && (
+            <div style={{
+              backgroundColor: '#c6f6d5',
+              border: '1px solid #9ae6b4',
+              color: '#2f855a',
+              padding: '12px',
+              borderRadius: '8px',
+              marginBottom: '16px',
+              fontWeight: '500',
+              fontSize: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <span>✅</span>
+              Email sent successfully to customer!
+            </div>
+          )}
+
+          <button
+            onClick={handleSendEmail}
+            disabled={sendingEmail || !customerEmail}
+            style={{
+              backgroundColor: sendingEmail || !customerEmail ? '#a0aec0' : '#319795',
+              color: 'white',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: sendingEmail || !customerEmail ? 'not-allowed' : 'pointer',
+              fontSize: '14px',
+              fontWeight: '500',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseOver={(e) => {
+              if (!sendingEmail && customerEmail) {
+                e.target.style.backgroundColor = '#2c7a7b';
+              }
+            }}
+            onMouseOut={(e) => {
+              if (!sendingEmail && customerEmail) {
+                e.target.style.backgroundColor = '#319795';
+              }
+            }}
+          >
+            {sendingEmail ? (
+              <>
+                <div style={{
+                  width: '16px',
+                  height: '16px',
+                  border: '2px solid transparent',
+                  borderTop: '2px solid white',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite'
+                }}></div>
+                Sending...
+              </>
+            ) : (
+              <>
+                <span>📧</span>
+                Send Email to Customer
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Close Button */}
+        <div style={{ textAlign: 'center' }}>
+          <button
+            onClick={onClose}
+            style={{
+              backgroundColor: '#718096',
+              color: 'white',
+              padding: '12px 32px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: '500',
+              transition: 'background-color 0.2s'
+            }}
+            onMouseOver={(e) => e.target.style.backgroundColor = '#4a5568'}
+            onMouseOut={(e) => e.target.style.backgroundColor = '#718096'}
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Main Delivery Management Component (keeping your existing UI)
 const DeliveryManagement = () => {
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [showReports, setShowReports] = useState(false); // Add reports state
+  const [showReports, setShowReports] = useState(false);
   const [editingDelivery, setEditingDelivery] = useState(null);
+  const [trackingDelivery, setTrackingDelivery] = useState(null); // New state for tracking modal
 
   const [formData, setFormData] = useState({
     deliveryId: '',
     orderId: '',
     customer: '',
+    customerEmail: '', // Added email field
     address: '',
     assignedTo: '',
     scheduledDate: '',
@@ -73,7 +435,6 @@ const DeliveryManagement = () => {
       resetForm();
       setShowForm(false);
 
-      // Show success message
       setSuccess(editingDelivery ? 'Delivery updated successfully!' : 'Delivery added successfully!');
       setTimeout(() => setSuccess(null), 3000);
 
@@ -89,6 +450,7 @@ const DeliveryManagement = () => {
       deliveryId: '',
       orderId: '',
       customer: '',
+      customerEmail: '',
       address: '',
       assignedTo: '',
       scheduledDate: '',
@@ -103,6 +465,7 @@ const DeliveryManagement = () => {
       deliveryId: delivery.deliveryId,
       orderId: delivery.orderId,
       customer: delivery.customer,
+      customerEmail: delivery.customerEmail || '',
       address: delivery.address,
       assignedTo: delivery.assignedTo,
       scheduledDate: delivery.scheduledDate
@@ -112,7 +475,7 @@ const DeliveryManagement = () => {
     });
     setEditingDelivery(delivery);
     setShowForm(true);
-    setShowReports(false); // Close reports when editing
+    setShowReports(false);
   };
 
   // Delete delivery
@@ -153,6 +516,11 @@ const DeliveryManagement = () => {
     }
   };
 
+  // Handle tracking order (opens modal)
+  const handleTrackOrder = (delivery) => {
+    setTrackingDelivery(delivery);
+  };
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '50vh' }}>
@@ -190,7 +558,7 @@ const DeliveryManagement = () => {
               <button
                 onClick={() => {
                   setShowForm(!showForm);
-                  setShowReports(false); // Close reports when opening form
+                  setShowReports(false);
                 }}
                 style={{
                   backgroundColor: showForm ? '#2d3748' : '#3182ce',
@@ -214,7 +582,7 @@ const DeliveryManagement = () => {
               <button 
                 onClick={() => {
                   setShowReports(!showReports);
-                  setShowForm(false); // Close form when opening reports
+                  setShowForm(false);
                 }}
                 style={{
                   backgroundColor: showReports ? '#2d3748' : '#38a169',
@@ -280,12 +648,12 @@ const DeliveryManagement = () => {
             </div>
           )}
 
-          {/* Reports Section - Use the ReportGenerating component */}
+          {/* Reports Section */}
           {showReports && (
-            <ReportGenerating 
-              deliveries={deliveries} 
-              onClose={() => setShowReports(false)} 
-            />
+            <div style={{ marginBottom: '32px', padding: '24px', backgroundColor: '#f7fafc', borderRadius: '12px' }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '600', marginBottom: '16px', color: '#2d3748' }}>Reports Section</h3>
+              <p style={{ color: '#718096' }}>Reports functionality will be implemented here.</p>
+            </div>
           )}
 
           {/* Add/Edit Form */}
@@ -357,6 +725,22 @@ const DeliveryManagement = () => {
                     onFocus={(e) => e.target.style.borderColor = '#3182ce'}
                     onBlur={(e) => e.target.style.borderColor = '#cbd5e0'}
                     required 
+                  />
+                  <input 
+                    type="email" 
+                    name="customerEmail" 
+                    placeholder="Customer Email" 
+                    value={formData.customerEmail} 
+                    onChange={handleInputChange} 
+                    style={{ 
+                      padding: '12px', 
+                      border: '1px solid #cbd5e0', 
+                      borderRadius: '8px', 
+                      fontSize: '14px',
+                      transition: 'border-color 0.2s'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3182ce'}
+                    onBlur={(e) => e.target.style.borderColor = '#cbd5e0'}
                   />
                   <input 
                     type="text" 
@@ -480,6 +864,7 @@ const DeliveryManagement = () => {
                   <th style={tableHeader}>DELIVERY ID</th>
                   <th style={tableHeader}>ORDER ID</th>
                   <th style={tableHeader}>CUSTOMER</th>
+                  <th style={tableHeader}>EMAIL</th>
                   <th style={tableHeader}>ADDRESS</th>
                   <th style={tableHeader}>ASSIGNED TO</th>
                   <th style={tableHeader}>SCHEDULED DATE</th>
@@ -493,6 +878,7 @@ const DeliveryManagement = () => {
                     <td style={tableCell}>{delivery.deliveryId}</td>
                     <td style={tableCell}>{delivery.orderId}</td>
                     <td style={tableCell}>{delivery.customer}</td>
+                    <td style={tableCell}>{delivery.customerEmail || 'Not provided'}</td>
                     <td style={tableCell}>{delivery.address}</td>
                     <td style={tableCell}>{delivery.assignedTo}</td>
                     <td style={tableCell}>{new Date(delivery.scheduledDate).toLocaleDateString()}</td>
@@ -523,6 +909,25 @@ const DeliveryManagement = () => {
                     </td>
                     <td style={{ padding: '16px' }}>
                       <div style={{ display: 'flex', gap: '8px' }}>
+                        <button 
+                          onClick={() => handleTrackOrder(delivery)} 
+                          style={{ 
+                            color: '#3182ce', 
+                            background: 'none', 
+                            border: 'none', 
+                            cursor: 'pointer', 
+                            fontSize: '14px', 
+                            fontWeight: '500', 
+                            padding: '4px 8px', 
+                            borderRadius: '4px',
+                            transition: 'background-color 0.2s'
+                          }}
+                          onMouseOver={(e) => e.target.style.backgroundColor = '#e6f3ff'}
+                          onMouseOut={(e) => e.target.style.backgroundColor = 'transparent'}
+                          title="Track Order"
+                        >
+                          📍 Track
+                        </button>
                         <button 
                           onClick={() => handleEdit(delivery)} 
                           style={{ 
@@ -637,6 +1042,14 @@ const DeliveryManagement = () => {
           </div>
         </div>
       </div>
+
+      {/* Tracking Modal */}
+      {trackingDelivery && (
+        <TrackingModal 
+          delivery={trackingDelivery} 
+          onClose={() => setTrackingDelivery(null)} 
+        />
+      )}
 
       {/* CSS Animation for Loading Spinner */}
       <style>{`
